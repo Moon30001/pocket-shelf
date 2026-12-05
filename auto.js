@@ -586,6 +586,7 @@ Keep your notes updated with progress (badges, team, current objective, where yo
         ${game.system === "gba" ? `<button class="auto-item" data-a="info"><span class="ai-ic">ⓘ</span><span><b>Game info</b> <small style="color:var(--accent)">beta</small><br><small>What Pocket Shelf can read from the game right now</small></span></button>` : ""}
         ${game.system === "gba" ? `<button class="auto-item" data-a="train"><span class="ai-ic">⚡</span><span><b>Train</b> <small style="color:var(--accent)">beta</small><br><small>Grinds here, runs at low HP, heals at the Pokémon Center and comes back. FireRed, LeafGreen, Emerald &amp; hacks</small></span></button>` : ""}
         ${game.system === "gba" && window.PocketRivals ? `<button class="auto-item" data-a="rivals"><span class="ai-ic">⚔</span><span><b>Hero vs Rival</b> <small style="color:var(--accent)">beta</small><br><small>${esc(PocketRivals.label())}</small></span></button>` : ""}
+        ${game.system === "gba" && window.PocketRivals && PocketRivals.role && PocketRivals.role() === "coop" && window.PocketCoop ? `<button class="auto-item" data-a="coop"><span class="ai-ic">🤝</span><span><b>Co-op</b> <small style="color:var(--accent)">beta</small><br><small>Missions, world swap and gifts with your Co-op partner</small></span></button>` : ""}
         ${game.system === "gba" ? `<button class="auto-item" data-a="together"><span class="ai-ic">👥</span><span><b>Play together</b> <small style="color:var(--accent)">beta</small><br><small>See friends walking around your world, wave, trade and battle. Up to 6 players</small></span></button>` : ""}
         ${phoneUpright() ? `<div class="auto-item" style="cursor:default"><span class="ai-ic">🔍</span><span style="flex:1"><b>Screen size</b><br><small>Same shape, trims the sides. Sideways = biggest</small></span>
           <span class="dirs" style="grid-template-columns:repeat(3,auto)">${[["1", "Normal"], ["1.2", "Bigger"], ["fill", "Biggest"]].map(([v, l]) => `<button data-a="zoom" data-z="${v}" style="padding:0 8px;font-size:12px;width:auto;${zoomPref() === v ? "background:var(--accent);color:#1a1500;border-color:var(--accent)" : ""}">${l}</button>`).join("")}</span></div>` : ""}
@@ -612,6 +613,7 @@ Keep your notes updated with progress (badges, team, current objective, where yo
         if (a === "train") { closeSheet(true); return train(); }
         if (a === "together") { closeSheet(true); return window.PocketGhosts && PocketGhosts.open(); }
         if (a === "rivals") { closeSheet(true); return window.PocketRivals && PocketRivals.open(); }
+        if (a === "coop") { closeSheet(true); return window.PocketCoop && PocketCoop.open(); }
         if (a === "advance") autoAdvance();
         if (a === "grind") grind();
         if (a === "run") autoRun(el.dataset.d);

@@ -214,3 +214,13 @@ body.player .ejs_dpad_main.ps-round .ejs_dpad_horizontal, body.player .ejs_dpad_
 body.player.night #game canvas, body.player.night #ghostCanvas { filter: sepia(.35) saturate(.85) brightness(.78); }
 /* sharp pixels for the Play together overlay too */
 #ghostCanvas { image-rendering: pixelated; }
+
+/* Play together: messages from the player next to you, shown like a trainer talking */
+#ghostSayBox { position: fixed; z-index: 30; background: #fffdf4; color: #1a1a1a; border: 4px double #2b2b3a; border-radius: 10px; padding: 8px 12px 6px; box-shadow: 0 6px 18px rgba(0,0,0,.45); font: 600 15px/1.35 system-ui, sans-serif; }
+#ghostSayBox[hidden] { display: none; }
+#ghostSayBox .who { font-size: 12px; color: #c0392b; text-transform: uppercase; letter-spacing: .04em; }
+#ghostSayBox .what { margin: 2px 0 4px; word-break: break-word; }
+#ghostSayBox .acts { display: flex; justify-content: space-between; align-items: center; }
+#ghostSayBox button { background: #2b2b3a; color: #fff; border: 0; border-radius: 8px; padding: 4px 10px; font: 600 12px system-ui, sans-serif; }
+#ghostSayBox .tri { animation: sayBlink 1s steps(2) infinite; font-size: 12px; }
+@keyframes sayBlink { 50% { opacity: 0; } }

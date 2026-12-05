@@ -1029,6 +1029,8 @@
     },
     open: openMenu,
     challenge,
+    role: () => cfg.role,                                       // for Co-op (coop.js)
+    peers: () => [...statuses.values()],
     // one line for the Auto menu
     label: () => cfg.role ? `${cfg.role === "coop" ? "You're playing 🤝 Co-op" : `You're a ${ROLES[cfg.role].icon} ${ROLES[cfg.role].label}`}${cfg.rules ? " · wild Pokémon give no EXP" : ""}` : "Pick a team: Hero, Rival or Co-op",
     _engine: { onMsg: (m) => onMsg(m), grow: (r, n) => grow(r, n), evolutionFor: (m) => evolutionFor(m), myBattleParty: () => myBattleParty(), romTables, newBattle, resolve, gainsFor, calcStats: (...a) => calcStats(...a), levelForExp, stateHash, CHART, setTables: (t) => tables = t, applyGain: (g) => applyGain(g), setMem: (m) => mem = m, lockTick: () => lockTick(), setCfg: (c) => cfg = c, readParty: () => readParty() },

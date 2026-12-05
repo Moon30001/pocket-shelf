@@ -212,7 +212,8 @@
       Object.assign(o, msg, { seen: Date.now() });
       others.set(msg.id, o);
     }
-    if (msg.t === "emote") emotes.set(msg.id, { text: msg.text, until: Date.now() + 2500 });
+    if (msg.t === "emote") emotes.set(msg.id, { text: String(msg.text || "").slice(0, 4), until: Date.now() + 3500 });
+    if (msg.t === "say" && me && msg.to === me.id && typeof msg.text === "string") showSay(msg);
     if (msg.t === "bye") others.delete(msg.id);
     if (msg.t === "trade-invite" && msg.to === me.id) inviteReceived(msg);
     if (msg.t === "trade-answer" && msg.to === me.id) inviteAnswered(msg);
@@ -345,19 +346,62 @@
   }
 
   // ---------- interacting ----------
+  // Hand signs and short messages, shown on the other phone like a trainer talking to you
+  const SIGNS = [["👋", "Hi!"], ["✌️", "Bye!"], ["🙋", "I'm here!"], ["🤔", "What do you want to do?"]];
+  const QUICK = ["Follow me!", "Let's battle!", "Wait for me", "Want to trade?", "Let's explore", "Good game!"];
   function interactMenu(id) {
     const o = others.get(id); if (!o) return;
-    sheet(`<h3>${esc(o.name)}</h3><div class="sub">Playing nearby on the same map.</div>
+    const coop = window.PocketCoop && PocketCoop.actionsFor ? PocketCoop.actionsFor(id) : [];
+    sheet(`<h3>${esc(o.name)}</h3><div class="sub">Right next to you.</div>
+      <div class="actions" style="grid-template-columns:repeat(4,1fr)">${SIGNS.map(([e, t], i) => `<button class="btn ghost" data-g="sign-${i}" title="${esc(t)}" style="font-size:22px;padding:8px 0">${e}</button>`).join("")}</div>
+      <div class="actions"><button class="btn primary full" data-g="say">💬 Send a message</button></div>
       <div class="actions"><button class="btn ghost" data-g="wave">👋 Wave</button><button class="btn primary" data-g="trade">⇄ Trade</button>
       ${window.PocketRivals ? `<button class="btn primary full" data-g="battle">⚔ Battle</button>` : ""}
+      ${coop.map(c => `<button class="btn ghost" data-g="coop-${c.key}">${esc(c.label)}</button>`).join("")}
       <button class="btn ghost full" data-g="close">Close</button></div>`, (a) => {
       if (a === "battle") { closeSheet(); return PocketRivals.challenge(id, o.name); }
+      if (a.startsWith("coop-")) { closeSheet(); return PocketCoop.act(id, a.slice(5)); }
+      if (a.startsWith("sign-")) { const [e, t] = SIGNS[+a.slice(5)]; sendSay(id, e, t); closeSheet(); return; }
+      if (a === "say") return composer(id);
       if (a === "wave") { const msg = { t: "emote", id: me.id, text: "👋" }; emotes.set(me.id, { text: "👋", until: Date.now() + 2500 }); broadcast(msg); closeSheet(); }
       if (a === "trade") { if (peer && !offline) { const tradeId = "pkshelf-trade-" + Math.random().toString(36).slice(2, 9); pendingTrade = tradeId; broadcast({ t: "trade-invite", from: me.id, fromName: me.name, to: id, tradeId }); sheet(`<h3>Asked ${esc(o.name)} to trade…</h3><div class="sub">Waiting for them to accept.</div><div class="actions"><button class="btn ghost full" data-g="close">Cancel</button></div>`, () => closeSheet()); }
         else sheet(`<h3>Trade with ${esc(o.name)}</h3><div class="sub">For an offline trade, both save in-game, then open <b>⇄ Pokémon → Trade → Offline</b> from the library.</div><div class="actions"><button class="btn ghost full" data-g="close">OK</button></div>`, () => closeSheet()); }
       if (a === "close") closeSheet();
     });
   }
+  function composer(id) {
+    const o = others.get(id); if (!o) return;
+    sheet(`<h3>💬 Message ${esc(o.name)}</h3>
+      <input id="ghostSay" maxlength="80" placeholder="Type a message…" autocomplete="off" style="width:100%;margin:6px 0 8px">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${QUICK.map((q, i) => `<button class="btn ghost" data-g="q-${i}" style="padding:6px 10px;font-size:13px">${esc(q)}</button>`).join("")}</div>
+      <div class="actions"><button class="btn ghost" data-g="close">Cancel</button><button class="btn primary" data-g="send">Send</button></div>`, (a) => {
+      if (a.startsWith("q-")) { sendSay(id, "💬", QUICK[+a.slice(2)]); return closeSheet(); }
+      if (a === "send") { const t = ($("#ghostSay").value || "").trim(); if (t) sendSay(id, "💬", t.slice(0, 80)); return closeSheet(); }
+      if (a === "close") closeSheet();
+    });
+    setTimeout(() => { const i = $("#ghostSay"); if (i) { i.focus(); i.onkeydown = (e) => { if (e.key === "Enter") { const t = i.value.trim(); if (t) sendSay(id, "💬", t.slice(0, 80)); closeSheet(); } }; } }, 50);
+  }
+  function sendSay(to, emoji, text) {
+    emotes.set(me.id, { text: emoji, until: Date.now() + 3500 });
+    broadcast({ t: "emote", id: me.id, text: emoji });
+    broadcast({ t: "say", id: me.id, name: me.name, to, emoji, text: String(text).slice(0, 80) });
+  }
+  // the other player's words, in a game-style text box over the bottom of the picture
+  function showSay(msg) {
+    let b = $("#ghostSayBox");
+    if (!b) { b = document.createElement("div"); b.id = "ghostSayBox"; document.body.appendChild(b); }
+    // bottom edge of the game picture (the canvas can be taller than the picture itself)
+    let r = { left: 0, top: 0, width: innerWidth, height: innerHeight * 0.45 };
+    try { const emu = window.EJS_emulator, c = emu.canvas.getBoundingClientRect(); let aspect = 1.5; try { aspect = emu.gameManager.getVideoDimensions("aspect") || aspect; } catch (e) {}
+      const w = Math.min(c.width, c.height * aspect), h = Math.min(c.height, c.width / aspect); r = { left: c.left + (c.width - w) / 2, top: c.top, width: w, height: h }; } catch (e) {}
+    const top = Math.min(innerHeight - 130, Math.max(8, r.top + r.height - 100));
+    Object.assign(b.style, { left: Math.max(6, r.left + 6) + "px", width: Math.max(220, Math.min(r.width, innerWidth) - 12) + "px", top: top + "px" });
+    b.innerHTML = `<div class="who">${esc(msg.name || "Player")}</div><div class="what">${esc(msg.emoji || "")} ${esc(String(msg.text || "").slice(0, 80))}</div><div class="acts"><button data-r="reply">Reply</button><span class="tri">▼</span></div>`;
+    b.hidden = false;
+    b.onclick = (e) => { b.hidden = true; if (e.target.dataset.r === "reply" && others.get(msg.id)) composer(msg.id); };
+    clearTimeout(showSay._t); showSay._t = setTimeout(() => { b.hidden = true; }, 7000);
+  }
+
   let pendingTrade = null;
   function inviteReceived(msg) {
     sheet(`<h3>${esc(msg.fromName)} wants to trade</h3><div class="sub">Save in-game first. Then you'll both go to the Pokémon Center, already connected.</div>

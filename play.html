@@ -44,6 +44,7 @@
 <script src="ghosts.js"></script>
 <script src="journey.js"></script>
 <script src="rivals.js"></script>
+<script src="coop.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="qrcode.js"></script>
 <script src="remote.js"></script>
@@ -52,7 +53,7 @@
 <script>
 const $ = (s) => document.querySelector(s);
 const id = new URLSearchParams(location.search).get("id");
-let game = null, saveBlocked = false, lastSaveSig = "", sessionStart = Date.now(), lastTick = Date.now();
+let game = null, saveBlocked = false, foreignWorld = false, lastSaveSig = "", sessionStart = Date.now(), lastTick = Date.now();
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function sig(u8) { let h = 2166136261; for (let i = 0; i < u8.length; i += 7) h = Math.imul(h ^ u8[i], 16777619); return u8.length + ":" + (h >>> 0); }
@@ -61,7 +62,7 @@ function gm() { return window.EJS_emulator && window.EJS_emulator.gameManager; }
 async function storeSave(data) {
   if (!data || !data.length) return;
   const s = sig(data);
-  if (s === lastSaveSig || saveBlocked) return;
+  if (s === lastSaveSig || saveBlocked || foreignWorld) return;   // foreignWorld: playing a co-op partner's world, never save it over mine
   await Store.putSave({ id, data: new Uint8Array(data), updated: Date.now() });
   lastSaveSig = s;                       // only after it's really written, so a failed write is retried next time
   $("#saved").textContent = "Saved ✓";
@@ -81,6 +82,18 @@ function flush() {
     } catch (e) { console.warn(e); resolve(); }
   });
 }
+
+// Co-op world swap (coop.js): while I'm in my partner's world, my own save on this phone must not be touched.
+// The stored save is marked to be loaded again on the next start, in case the app closes mid-swap.
+window.PocketPlay = {
+  flush: () => flush(),
+  async setForeign(on) {
+    foreignWorld = !!on;
+    const rec = await Store.getSave(id).catch(() => null);
+    if (on && rec) await Store.putSave(Object.assign({}, rec, { pendingImport: true }));
+    if (!on) { lastSaveSig = ""; if (rec && rec.pendingImport) await Store.putSave(Object.assign({}, rec, { pendingImport: false })); }
+  },
+};
 
 async function tickPlaytime() {
   if (!game) return;
@@ -200,6 +213,7 @@ function fail(msg) {
       PocketRemoteInit({ getGame: () => game });
       PocketGhosts.init({ getGame: () => game, getMem: () => window.PocketGameMem(), leaveTo: (url) => leave(url) });
       PocketRivals.init({ getGame: () => game, getMem: () => window.PocketGameMem() });
+      PocketCoop.init({ getGame: () => game, getMem: () => window.PocketGameMem(), getRom: async () => new Uint8Array(await rom.data.arrayBuffer()) });
       PocketRoundPad.init(EJS_emulator);                     // round thumb pad instead of the cross
       // On a PC: show the keyboard controls once
       if (!(navigator.maxTouchPoints > 0) && !localStorage.getItem("ps_keys_shown")) {

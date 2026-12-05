@@ -45,6 +45,7 @@ const FILES = [
  "pokecenter.html",
  "qrcode.js",
  "rivals.js",
+ "coop.js",
  "tour.js",
  "joystick.js",
  "journey.js",
