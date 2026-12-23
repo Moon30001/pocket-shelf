@@ -1,5 +1,5 @@
 // Pocket Shelf offline cache — every app + emulator file is stored on install
-const CACHE = "pocket-shelf-ioscore-3";
+const CACHE = "pocket-shelf-restore-1";
 const FILES = [
  "./",
  "GameManager.js",

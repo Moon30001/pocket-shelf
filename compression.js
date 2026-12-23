@@ -14,18 +14,6 @@ class EJS_COMPRESSION {
         return null;
     }
     decompress(data, updateMsg, fileCbFunc) {
-        // Pocket Shelf: cores shipped already unpacked ("PSCORE1" bundle). No worker, no 7z — the 7z step
-        // could stall at 99% on iPhones.
-        if (data[0] === 80 && data[1] === 83 && data[2] === 67 && data[3] === 79 && data[4] === 82 && data[5] === 69 && data[6] === 49) {
-            const hl = data[8] | (data[9] << 8) | (data[10] << 16) | (data[11] << 24);
-            const list = JSON.parse(new TextDecoder().decode(data.subarray(12, 12 + hl)));
-            const files = {}; let at = 12 + hl;
-            for (const [name, len] of list) {
-                const bytes = data.slice(at, at + len); at += len;
-                if (typeof fileCbFunc === "function") { fileCbFunc(name, bytes); files[name] = true; } else files[name] = bytes;
-            }
-            return Promise.resolve(files);
-        }
         const compressed = this.isCompressed(data.slice(0, 10));
         if (compressed === null) {
             if (typeof fileCbFunc === "function") {
