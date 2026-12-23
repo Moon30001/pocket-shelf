@@ -4100,7 +4100,9 @@ class EmulatorJS {
                 this.virtualGamepad.style.opacity = 0;
                 this.virtualGamepad.style.display = "";
                 setTimeout(() => {
-                    this.virtualGamepad.style.display = "none";
+                    // Pocket Shelf: once a touch game is running the controls stay on (a game that starts within this
+                    // 250 ms window would otherwise lose its on-screen controls)
+                    if (!(this.started && this.touch)) this.virtualGamepad.style.display = "none";
                     this.virtualGamepad.style.opacity = "";
                 }, 250)
             }
