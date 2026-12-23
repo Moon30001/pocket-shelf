@@ -215,6 +215,43 @@ function fail(msg) {
     }
   });
 
+  // ---- iPhone / iPad: Safari only allows sound after a tap, and a game can sit frozen on its first frame until then.
+  // Keep track of every sound context the emulator makes so one tap can wake them all.
+  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const audioCtxs = [];
+  for (const k of ["AudioContext", "webkitAudioContext"]) {
+    const Orig = window[k]; if (!Orig) continue;
+    window[k] = new Proxy(Orig, { construct(T, args) { const c = new T(...args); audioCtxs.push(c); return c; } });
+  }
+  const wakeAudio = () => audioCtxs.forEach(c => { try { if (c.state !== "running") c.resume(); } catch (e) {} });
+  ["touchstart", "touchend", "pointerdown", "keydown", "click"].forEach(ev => document.addEventListener(ev, wakeAudio, { capture: true, passive: true }));
+  if (iOS) {
+    const tap = document.createElement("div");
+    tap.id = "iosTap";
+    tap.style.cssText = "position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.72);color:#fff;font:700 22px system-ui;text-align:center";
+    tap.innerHTML = `<div>▶<br>Tap to play<div style="font:400 14px system-ui;color:#bbb;margin-top:8px">iPhone needs one tap to start the sound</div></div>`;
+    document.body.appendChild(tap);
+    tap.addEventListener("click", () => {
+      wakeAudio(); tap.remove();
+      try { if (window.EJS_emulator && EJS_emulator.started && EJS_emulator.paused) EJS_emulator.play(); } catch (e) {}
+      // still stuck a few seconds later? say why, so a photo of the screen tells us
+      const sig = async () => { try { return EJS_emulator.gameManager.getFrameNum(); } catch (er) { return null; } };   // the emulator's own frame counter
+      setTimeout(async () => {
+        const a = await sig(); await new Promise(r => setTimeout(r, 3000)); const b = await sig();
+        if (a !== null && b !== null && a !== b) return;                      // it's running
+        const e = window.EJS_emulator;
+        let gl = "none"; try { const c = e && e.canvas; gl = c && (c.getContext("webgl2") ? "webgl2" : c.getContext("webgl") ? "webgl" : "2d"); } catch (er) {}
+        const info = `started:${e && e.started ? "yes" : "no"} · running:${a === null ? "?" : "no"} · paused:${e && e.paused ? "yes" : "no"} · sound:${audioCtxs.map(c => c.state).join("/") || "none"} · gfx:${gl} · iOS ${(navigator.userAgent.match(/OS (\d+[_\d]*)/) || [])[1] || "?"}`;
+        const bar = document.createElement("div");
+        bar.id = "iosStuck";
+        bar.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:61;background:#222;color:#ffcb3d;font:12px ui-monospace,monospace;padding:8px;border-radius:8px";
+        bar.textContent = "Still not moving. Send Moon a photo of this: " + info;
+        bar.onclick = () => bar.remove();
+        document.body.appendChild(bar);
+      }, 2500);
+    }, { once: true });
+  }
+
   const s = document.createElement("script");
   s.src = "loader.js";
   s.onerror = () => fail("The emulator files are missing. Reload once while online.");
